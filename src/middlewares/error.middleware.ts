@@ -1,3 +1,4 @@
+
 import type { ErrorRequestHandler } from "express";
 import { AppError } from "../utils/app-error";
 
@@ -15,7 +16,7 @@ export const errorHandler: ErrorRequestHandler = (
   ) {
     return res.status(409).json({
       status: "error",
-      message: "Email already registered.",
+      message: "A resource with this value already exists.",
     });
   }
 
