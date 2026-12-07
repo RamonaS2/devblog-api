@@ -30,6 +30,7 @@ pnpm-debug.log*
 # Private keys and certificates
 *.pem
 *.key
+!prisma/tidb-ca.pem
 
 # Operating system
 .DS_Store
