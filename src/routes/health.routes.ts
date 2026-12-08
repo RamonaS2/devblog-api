@@ -13,7 +13,9 @@ healthRouter.get("/", async (_req, res) => {
       database: "connected",
       timestamp: new Date().toISOString(),
     });
-  } catch {
+  } catch (error) {
+    console.error("[Health Check] Database connection failed:", error);
+
     return res.status(503).json({
       status: "error",
       message: "Database connection failed",
