@@ -1,9 +1,48 @@
 import { Router } from "express";
+import { lookup } from "node:dns/promises";
+import { createConnection } from "node:net";
 import { prisma } from "../config/prisma";
 
 const healthRouter = Router();
 
+async function testTcpConnection(): Promise<void> {
+  try {
+    const addresses = await lookup(
+      "gateway01.us-west-2.prod.aws.tidbcloud.com",
+      { all: true },
+    );
+
+    console.log("[Network Check] DNS resolved:", addresses);
+
+    await new Promise<void>((resolve, reject) => {
+      const socket = createConnection({
+        host: "gateway01.us-west-2.prod.aws.tidbcloud.com",
+        port: 4000,
+      });
+
+      socket.setTimeout(10000);
+
+      socket.once("connect", () => {
+        console.log("[Network Check] TCP connection successful");
+        socket.destroy();
+        resolve();
+      });
+
+      socket.once("timeout", () => {
+        socket.destroy();
+        reject(new Error("TCP connection timeout"));
+      });
+
+      socket.once("error", reject);
+    });
+  } catch (error) {
+    console.error("[Network Check] Failed:", error);
+  }
+}
+
 healthRouter.get("/", async (_req, res) => {
+  await testTcpConnection();
+
   try {
     await prisma.$queryRaw`SELECT 1`;
 
@@ -11,7 +50,6 @@ healthRouter.get("/", async (_req, res) => {
       status: "ok",
       message: "DevBlog API is running",
       database: "connected",
-      timestamp: new Date().toISOString(),
     });
   } catch (error) {
     console.error("[Health Check] Database connection failed:", error);
