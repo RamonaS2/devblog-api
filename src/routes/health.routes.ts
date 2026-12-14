@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { Router } from "express";
 import { lookup } from "node:dns/promises";
 import { createConnection } from "node:net";
@@ -6,7 +8,15 @@ import { prisma } from "../config/prisma";
 const healthRouter = Router();
 
 async function testTcpConnection(): Promise<void> {
+    console.log("[Certificate Check] Working directory:", process.cwd());
+
+    console.log(
+      "[Certificate Check] CA file exists:",
+      existsSync(resolve(process.cwd(), "prisma/tidb-ca.pem")),
+    );
+  
   try {
+
     const addresses = await lookup(
       "gateway01.us-west-2.prod.aws.tidbcloud.com",
       { all: true },
