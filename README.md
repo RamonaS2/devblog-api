@@ -2,6 +2,23 @@
 
 API REST para escrever rascunhos privados e publicar artigos por slug. O [contrato OpenAPI](openapi.json) descreve as dez operações, os parâmetros e as respostas.
 
+## Serviço existente e limites
+
+URL base: https://devblog-api-l6yd.onrender.com
+
+O endereço não identifica a revisão em execução. A rota `/health` verifica a consulta de prontidão, não a integridade das migrações nem a capacidade de escrita. A integração local com MySQL não comprova conectividade nem configuração TLS no TiDB Cloud. O contrato OpenAPI é um arquivo do repositório, não uma interface interativa hospedada.
+
+## Configuração de exemplo
+
+Substitua os marcadores somente em ambiente local isolado. Não reutilize dados de produção nem use o mesmo banco para as duas URLs.
+
+```dotenv
+DATABASE_URL=mysql://<usuario>:<senha>@127.0.0.1:3306/<banco_local>
+SHADOW_DATABASE_URL=mysql://<usuario>:<senha>@127.0.0.1:3306/<banco_auxiliar>
+JWT_SECRET=<valor_aleatorio_exclusivo_do_ambiente>
+PORT=3000
+```
+
 ## Ambiente local isolado
 
 Referência: Node.js 22.24.0, npm 10.9.9, Prisma 6.19.3 e MySQL 8.0.45. Use ambiente descartável sem credenciais reais. Os comandos descrevem as etapas dentro do executor.
