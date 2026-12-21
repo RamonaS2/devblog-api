@@ -27,7 +27,11 @@ export const errorHandler: ErrorRequestHandler = (
     });
   }
 
-  console.error("Unexpected error:", error);
+  if (error?.type === "entity.parse.failed" && error.status === 400) {
+    return res.status(400).json({ status: "error", message: "Invalid JSON." });
+  }
+
+  console.error("Unexpected server error.");
 
   return res.status(500).json({
     status: "error",
