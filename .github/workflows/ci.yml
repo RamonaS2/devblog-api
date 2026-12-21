@@ -1,0 +1,40 @@
+name: Validação da API
+on:
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CHECKPOINT_DISABLE: '1'
+      DATABASE_URL: mysql://root@127.0.0.1:3306/synthetic
+      SHADOW_DATABASE_URL: mysql://root@127.0.0.1:3306/shadow
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --strict-peer-deps --no-audit --no-fund --registry=https://registry.npmjs.org/
+      - run: npm ls --all
+      - run: node_modules/.bin/prisma generate
+      - run: node_modules/.bin/tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - name: Validar persistência em banco descartável do runner
+        run: |
+          docker run -d --rm --name synthetic-db -p 127.0.0.1:3306:3306 \
+            -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=synthetic \
+            mysql@sha256:a3dff78d876222746a0bacc36dd7e4bf9e673c85fb7ee0d12ed25bd32c43c19b
+          trap 'docker stop synthetic-db' EXIT
+          for i in {1..60}; do
+            if docker exec synthetic-db mysql -h127.0.0.1 -uroot synthetic -e 'SELECT 1' 2>/dev/null; then break; fi
+            sleep 1
+          done
+          node_modules/.bin/prisma migrate deploy
+          NODE_ENV=test node integration/mysql.cjs
