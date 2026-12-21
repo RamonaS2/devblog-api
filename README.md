@@ -1,140 +1,38 @@
 # DevBlog API
 
-A RESTful blog API built with Node.js, Express, TypeScript, Prisma ORM, and MySQL.
+API REST para escrever rascunhos privados e publicar artigos por slug. O [contrato OpenAPI](openapi.json) descreve as dez operações, os parâmetros e as respostas.
 
-## Technologies
+## Ambiente local isolado
 
-- Node.js and TypeScript
-- Express 5
-- Prisma ORM and MySQL
-- Zod
-- JWT and bcryptjs
-- Helmet
-- Vitest and Supertest
+Referência: Node.js 22.24.0, npm 10.9.9, Prisma 6.19.3 e MySQL 8.0.45. Use ambiente descartável sem credenciais reais. Os comandos descrevem as etapas dentro do executor.
 
-## Features
+1. Instale a árvore do lock com `npm ci --ignore-scripts --strict-peer-deps`. Disponibilize os motores oficiais do Prisma para a plataforma. A CLI pode precisar de rede na primeira execução.
+2. Use `.env.example` como modelo. Defina `DATABASE_URL` para o banco local vazio e `SHADOW_DATABASE_URL` para outro banco descartável. A CLI exige as duas variáveis. Gere `JWT_SECRET` aleatoriamente para a sessão. A porta padrão é 3000. Não versione `.env`.
+3. Execute `node_modules/.bin/prisma generate` e, somente no banco local vazio, `node_modules/.bin/prisma migrate deploy`.
+4. Execute `npm run dev` ou `npm run build` seguido de `npm start`. Mantenha `generated/prisma` com a biblioteca nativa ao lado de `dist`. A compilação TypeScript não empacota essa biblioteca.
 
-- User registration and authentication
-- Password hashing and JWT authorization
-- User profile retrieval
-- Post creation, updating, and deletion
-- Public access to published posts
-- Private access to personal posts and drafts
-- Slug-based post retrieval
-- Pagination
-- Request validation and centralized error handling
-- Database health check
-- Automated tests
+## Contrato e arquitetura
 
-## Requirements
+`src/app.ts` configura Express 5, Helmet, CORS e JSON. Os controladores validam os dados com Zod. Os serviços usam uma instância compartilhada do Prisma. O servidor encerra a conexão ao desligar. Há modelos de categorias, mas não há rotas para gerenciá-las.
 
-- Node.js and npm
-- MySQL
+- `POST /api/auth/register` recebe nome, e-mail e senha. `POST /api/auth/login` recebe e-mail e senha. Ambos retornam usuário e JWT válido por um dia, sem o hash bcrypt. Use `Authorization: Bearer <token>` nas rotas privadas.
+- `GET /api/users/me` devolve o perfil. `GET /api/posts/mine` inclui rascunhos do autor. A identidade vem do token, não do corpo.
+- `POST /api/posts` cria um rascunho por padrão. `PATCH` e `DELETE /api/posts/{id}` exigem autoria. Artigos de outro autor resultam em 404. Alterar o título pode mudar o endereço. Novos slugs evitam `mine`; registros antigos não são renomeados.
+- `GET /api/posts` e `GET /api/posts/{slug}` mostram apenas publicações. As listas aceitam `page` e `limit` (padrões 1 e 10, máximo 100 por página).
+- `GET /health` consulta o banco com `SELECT 1`. Retorna 200 ou 503. Não testa tabelas ou escrita.
 
-## Installation
+Exemplo de corpo para criar um artigo com autenticação:
 
-Clone the repository:
+```json
+{"title":"Primeiro artigo","content":"Texto de demonstração.","published":false}
+```
 
-    git clone <REPOSITORY_URL>
-    cd devblog-api
-    npm install
+Para consultar a primeira página no próprio ambiente: `curl 'http://127.0.0.1:3000/api/posts?page=1&limit=10'`. Uma lista vazia tem `posts: []` e `pagination.totalPages: 0`.
 
-Configure environment variables:
+## Verificação
 
-    cp .env.example .env
+- `npm ls --all`, `npm test` (Vitest e Supertest), `node_modules/.bin/tsc --noEmit` e `npm run build`. O tsconfig exclui os testes. Não há script de lint.
+- Integração: somente sem `.env`, com MySQL descartável em `127.0.0.1:3306`, base `synthetic` vazia já migrada e build gerado. Execute `NODE_ENV=test node integration/mysql.cjs`. O roteiro grava dados fictícios e exige descarte do banco ao final.
+- O workflow de PR para `master` prepara um banco temporário no runner. Não publica a API. Para TiDB Cloud, confira o perfil Prisma do cluster, a validação TLS e o orçamento de conexões por instância antes de publicar.
 
-Set DATABASE_URL, SHADOW_DATABASE_URL, JWT_SECRET, and PORT in .env.
-
-Create the MySQL databases:
-
-    CREATE DATABASE devblog;
-    CREATE DATABASE devblog_shadow;
-
-Generate Prisma Client and apply migrations:
-
-    npx prisma generate
-    npx prisma migrate dev
-
-Start the development server:
-
-    npm run dev
-
-The API runs at http://localhost:3000 by default.
-
-## Available Scripts
-
-| Command | Description |
-|---|---|
-| npm run dev | Start development server |
-| npm run build | Compile TypeScript |
-| npm start | Start compiled application |
-| npm test | Run automated tests |
-| npm run test:watch | Run tests in watch mode |
-
-For production migrations, run npx prisma migrate deploy.
-
-## API Endpoints
-
-### Health
-
-| Method | Endpoint | Authentication |
-|---|---|---|
-| GET | /health | No |
-
-### Authentication
-
-| Method | Endpoint | Authentication |
-|---|---|---|
-| POST | /api/auth/register | No |
-| POST | /api/auth/login | No |
-
-Registration fields: name, email, password.
-
-Login fields: email, password.
-
-Both return user information and a JWT. Tokens expire after 24 hours.
-
-Protected routes require:
-
-    Authorization: Bearer <JWT_TOKEN>
-
-### Users
-
-| Method | Endpoint | Authentication |
-|---|---|---|
-| GET | /api/users/me | Yes |
-
-### Posts
-
-| Method | Endpoint | Authentication |
-|---|---|---|
-| GET | /api/posts | No |
-| GET | /api/posts/:slug | No |
-| GET | /api/posts/mine | Yes |
-| POST | /api/posts | Yes |
-| PATCH | /api/posts/:id | Yes |
-| DELETE | /api/posts/:id | Yes |
-
-Post creation accepts title, content, and optional published (defaults to false).
-
-Post listing supports page and limit query parameters. The default page is 1, default limit is 10, and maximum limit is 100.
-
-Post updates and deletions are restricted to their owners.
-
-## Testing
-
-Run the test suite:
-
-    npm test
-
-Build the application:
-
-    npm run build
-
-## Security
-
-- Passwords are hashed with bcrypt.
-- Authentication uses signed JWTs.
-- Request validation uses Zod.
-- Helmet provides HTTP security headers.
-- Environment secrets are excluded from version control.
+Origem: [RamonaS2/devblog-api](https://github.com/RamonaS2/devblog-api). O histórico Git registra as contribuições. Licença indicada no manifesto: ISC.
