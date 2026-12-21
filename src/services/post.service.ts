@@ -30,7 +30,9 @@ function slugify(value: string): string {
 }
 
 async function generateUniqueSlug(title: string): Promise<string> {
-  const baseSlug = slugify(title) || "post";
+  const normalized = slugify(title) || "post";
+  // GET /api/posts/mine é reservado à listagem do autor.
+  const baseSlug = normalized === "mine" ? "mine-post" : normalized;
   let slug = baseSlug;
   let suffix = 2;
 
